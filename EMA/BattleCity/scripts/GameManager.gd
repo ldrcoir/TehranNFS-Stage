@@ -22,25 +22,25 @@ var stage: int = 1
 func _ready() -> void:
 	add_to_group("game_manager")
 	
-	# Connect joystick
 	if joystick:
 		joystick.joystick_moved.connect(_on_joystick_moved)
 		joystick.joystick_released.connect(_on_joystick_released)
 	
-	# Connect fire button
 	if fire_button:
 		fire_button.pressed.connect(_on_fire_pressed)
 	
 	if player:
 		player.died.connect(_on_player_died)
+		if not player.bullet_scene:
+			player.bullet_scene = load("res://scenes/Bullet.tscn")
 	
-	# Collect spawn points
 	for child in $SpawnPoints.get_children():
 		if child is Marker2D:
 			spawn_points.append(child)
 	
 	_update_ui()
-	_spawn_enemy()
+	for i in range(2):
+		_spawn_enemy()
 
 func _on_joystick_moved(dir: Vector2) -> void:
 	if player:
@@ -55,7 +55,6 @@ func _on_fire_pressed() -> void:
 		player.request_fire()
 
 func _on_player_died() -> void:
-	# Simple game over
 	lives_label.text = "GAME OVER"
 	await get_tree().create_timer(2.0).timeout
 	get_tree().reload_current_scene()
@@ -69,7 +68,6 @@ func on_enemy_destroyed() -> void:
 		await get_tree().create_timer(1.2).timeout
 		_spawn_enemy()
 	elif enemies_alive <= 0:
-		# Stage clear
 		stage += 1
 		enemies_spawned = 0
 		score += 1000

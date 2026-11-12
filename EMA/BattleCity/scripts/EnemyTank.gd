@@ -15,6 +15,8 @@ var _fire_timer: float = 0.0
 func _ready() -> void:
 	add_to_group("enemy")
 	_pick_new_direction()
+	if not bullet_scene:
+		bullet_scene = load("res://scenes/Bullet.tscn")
 
 func _physics_process(delta: float) -> void:
 	_change_dir_timer -= delta
@@ -53,8 +55,6 @@ func _try_fire() -> void:
 func take_damage() -> void:
 	health -= 1
 	if health <= 0:
-		# Simple death effect placeholder
 		queue_free()
-		# Notify game manager if needed
 		if get_tree().has_group("game_manager"):
 			get_tree().call_group("game_manager", "on_enemy_destroyed")
