@@ -7,7 +7,7 @@ config_version=5
 
 config/name="Battle City EMA"
 config/description="Battle City style tank game with excellent mobile joystick"
-run/main_scene="res://scenes/Main.tscn"
+run/main_scene="res://scenes/MainMenu.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
 config/icon="res://icon.svg"
 
