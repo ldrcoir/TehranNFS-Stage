@@ -1,0 +1,147 @@
+name: Build Battle City APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'EMA/BattleCity/**'
+      - '.github/workflows/build-android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+
+      - name: Download Godot 4.3
+        run: |
+          curl -L -o godot.zip https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          mv Godot_v4.3-stable_linux.x86_64 godot
+          chmod +x godot
+          ./godot --version
+
+      - name: Download Android Export Templates
+        run: |
+          curl -L -o templates.tpz https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          unzip -q templates.tpz -d /tmp/templates
+          # Godot expects templates in versioned folder
+          if [ -d /tmp/templates/templates ]; then
+            cp -r /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/ || true
+          fi
+          ls -la ~/.local/share/godot/export_templates/4.3.stable/ || echo "Templates folder check"
+
+      - name: Create debug keystore
+        run: |
+          keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US" || true
+          mkdir -p EMA/BattleCity
+          cp debug.keystore EMA/BattleCity/ || true
+
+      - name: Create export_presets.cfg
+        run: |
+          cat > EMA/BattleCity/export_presets.cfg << 'PRESET'
+          [preset.0]
+          name="Android"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/BattleCity-EMA.apk"
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          gradle_build/use_gradle_build=false
+          gradle_build/export_format=0
+          gradle_build/min_sdk=""
+          gradle_build/target_sdk=""
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+          keystore/debug="debug.keystore"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
+          keystore/release=""
+          keystore/release_user=""
+          keystore/release_password=""
+          version/code=1
+          version/name="1.0"
+          package/unique_name="com.ema.battlecity"
+          package/name="Battle City EMA"
+          package/signed=true
+          package/app_category=2
+          package/retain_data_on_overwrite=false
+          launcher_icons/main_192x192=""
+          launcher_icons/adaptive_foreground_432x432=""
+          launcher_icons/adaptive_background_432x432=""
+          graphics/opengl_debug=false
+          xr_features/xr_mode=0
+          gesture/swipe_to_dismiss=true
+          screen/immersive_mode=true
+          screen/support_small=true
+          screen/support_normal=true
+          screen/support_large=true
+          screen/support_xlarge=true
+          user_data_backup/allow=false
+          command_line/extra_args=""
+          apk_expansion/enable=false
+          apk_expansion/SALT=""
+          apk_expansion/public_key=""
+          permissions/custom_permissions=false
+          permissions/internet=false
+          PRESET
+
+      - name: Try export Android APK
+        working-directory: EMA/BattleCity
+        run: |
+          mkdir -p build
+          ../../godot --headless --export-debug "Android" build/BattleCity-EMA.apk 2>&1 | tee export.log || true
+          ls -la build/ || true
+          cat export.log || true
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: BattleCity-EMA-APK
+          path: |
+            EMA/BattleCity/build/*.apk
+            EMA/BattleCity/export.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload full project (source)
+        uses: actions/upload-artifact@v4
+        with:
+          name: BattleCity-Source
+          path: EMA/BattleCity
+          retention-days: 7
