@@ -30,7 +30,7 @@ func _process(delta: float) -> void:
 	if checkpoints.size() > 0 and car.global_position.distance_to(checkpoints[checkpoint]) < 13.0:
 		checkpoint = (checkpoint + 1) % checkpoints.size()
 	if hud:
-		hud.update_race(car.speed_kmh, race_time, checkpoint + 1, checkpoints.size())
+		hud.update_race(float(car.get("speed_kmh")), race_time, checkpoint + 1, checkpoints.size())
 
 func _build_environment() -> void:
 	var world := WorldEnvironment.new()
@@ -190,7 +190,7 @@ func _build_camera() -> void:
 	cam.position = Vector3(0, 5, 10)
 	cam.current = true
 	add_child(cam)
-	cam.target = car
+	cam.set("target", car)
 
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
